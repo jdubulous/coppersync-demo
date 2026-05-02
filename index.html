@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CopperSync — Copper CRM + Google Integration</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  :root{
+    --bg:#070b14;--surface:#111827;--surface2:#1a2236;--border:#1e2d45;
+    --blue:#3b82f6;--green:#10b981;--orange:#f59e0b;--red:#ef4444;--purple:#8b5cf6;
+    --text:#e2e8f0;--muted:#64748b;--mono:'Courier New',monospace;
+  }
+  body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,sans-serif;min-height:100vh}
+  header{background:var(--surface);border-bottom:1px solid var(--border);padding:16px 32px;display:flex;align-items:center;justify-content:space-between}
+  .logo{display:flex;align-items:center;gap:12px}
+  .logo-icon{width:36px;height:36px;background:linear-gradient(135deg,#3b82f6,#6366f1);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px}
+  .logo-text{font-size:20px;font-weight:700;letter-spacing:-0.3px}
+  .logo-sub{font-size:12px;color:var(--muted);margin-top:1px}
+  .status-badge{background:#0d2a1a;border:1px solid #10b981;color:#10b981;padding:5px 12px;border-radius:20px;font-size:12px;font-weight:600;display:flex;align-items:center;gap:6px}
+  .dot{width:7px;height:7px;border-radius:50%;background:#10b981;box-shadow:0 0 8px #10b981;animation:pulse 2s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.4}}
+  .tabs{display:flex;gap:0;border-bottom:1px solid var(--border);background:var(--surface);padding:0 32px}
+  .tab{padding:14px 20px;font-size:13px;font-weight:500;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;transition:all .2s;white-space:nowrap}
+  .tab:hover{color:var(--text)}
+  .tab.active{color:var(--blue);border-bottom-color:var(--blue)}
+  .content{padding:28px 32px;max-width:1100px;margin:0 auto}
+  .panel{display:none;animation:fadeIn .25s ease}
+  .panel.active{display:block}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+
+  /* Tab 1 — Pipeline Sync */
+  .pipeline-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px}
+  .deal-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:18px}
+  .deal-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .deal-name{font-weight:600;font-size:15px}
+  .stage-pill{padding:3px 10px;border-radius:12px;font-size:11px;font-weight:600}
+  .stage-qualified{background:#1e3a5f;color:#60a5fa}
+  .stage-proposal{background:#1a2f1a;color:#4ade80}
+  .stage-negotiation{background:#3a2a0a;color:#fbbf24}
+  .stage-closed{background:#1a2040;color:#a78bfa}
+  .deal-meta{font-size:12px;color:var(--muted);display:flex;gap:16px;margin-top:8px}
+  .deal-value{font-size:22px;font-weight:700;color:var(--blue);margin:8px 0}
+  .advance-btn{width:100%;margin-top:12px;padding:8px;background:var(--blue);color:#fff;border:none;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;transition:opacity .2s}
+  .advance-btn:hover{opacity:.85}
+  .advance-btn:disabled{opacity:.4;cursor:not-allowed}
+  .log-box{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px}
+  .log-title{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin-bottom:12px}
+  .log-entry{font-family:var(--mono);font-size:12px;padding:4px 0;border-bottom:1px solid #0d1829;display:flex;gap:10px;align-items:baseline}
+  .log-time{color:var(--muted);flex-shrink:0}
+  .log-ok{color:#10b981}
+  .log-info{color:#60a5fa}
+  .log-warn{color:#fbbf24}
+  .actions-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px}
+  .action-card{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:12px;text-align:center}
+  .action-icon{font-size:22px;margin-bottom:6px}
+  .action-label{font-size:12px;color:var(--muted)}
+  .action-status{font-size:11px;font-weight:600;margin-top:4px}
+  .action-status.ok{color:#10b981}
+  .action-status.idle{color:var(--muted)}
+  .action-status.running{color:#fbbf24}
+
+  /* Tab 2 — Apps Script */
+  .code-layout{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  .code-panel{background:#0d1117;border:1px solid #21262d;border-radius:10px;overflow:hidden}
+  .code-header{background:#161b22;padding:10px 16px;font-size:12px;font-weight:600;color:#8b949e;border-bottom:1px solid #21262d;display:flex;align-items:center;justify-content:space-between}
+  .code-lang{background:#1f2937;color:#60a5fa;padding:2px 8px;border-radius:4px;font-size:10px}
+  .code-body{padding:16px;font-family:var(--mono);font-size:12px;line-height:1.7;overflow-x:auto}
+  .kw{color:#ff79c6}
+  .fn{color:#50fa7b}
+  .str{color:#f1fa8c}
+  .cm{color:#6272a4;font-style:italic}
+  .num{color:#bd93f9}
+  .prop{color:#8be9fd}
+  .trigger-list{display:flex;flex-direction:column;gap:10px}
+  .trigger-item{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:14px;display:flex;align-items:center;gap:14px}
+  .trigger-icon{font-size:20px}
+  .trigger-info{flex:1}
+  .trigger-name{font-size:13px;font-weight:600}
+  .trigger-desc{font-size:12px;color:var(--muted);margin-top:2px}
+  .trigger-badge{font-size:11px;padding:3px 8px;border-radius:10px;font-weight:600}
+  .badge-active{background:#0d2a1a;color:#10b981}
+  .badge-installed{background:#1e1a35;color:#a78bfa}
+
+  /* Tab 3 — Doc Generator */
+  .doc-layout{display:grid;grid-template-columns:300px 1fr;gap:20px}
+  .fields-panel{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px}
+  .field-group{margin-bottom:14px}
+  .field-label{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;margin-bottom:4px}
+  .field-input{width:100%;background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:8px 10px;border-radius:6px;font-size:13px}
+  .field-input:focus{outline:none;border-color:var(--blue)}
+  .gen-btn{width:100%;padding:10px;background:var(--blue);color:#fff;border:none;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;margin-top:4px;transition:opacity .2s}
+  .gen-btn:hover{opacity:.85}
+  .doc-preview{background:#fff;border-radius:10px;padding:32px;color:#1a1a1a;min-height:400px;box-shadow:0 4px 24px rgba(0,0,0,.4)}
+  .doc-preview h1{font-size:20px;color:#1a56db;border-bottom:2px solid #1a56db;padding-bottom:8px;margin-bottom:20px}
+  .doc-preview h2{font-size:14px;color:#374151;margin:18px 0 6px;text-transform:uppercase;letter-spacing:.5px}
+  .doc-preview p{font-size:13px;line-height:1.6;color:#374151;margin-bottom:8px}
+  .doc-preview .highlight{background:#fef9c3;padding:2px 4px;border-radius:3px;font-weight:600}
+  .doc-table{width:100%;border-collapse:collapse;margin-top:8px;font-size:12px}
+  .doc-table th{background:#f3f4f6;padding:6px 10px;text-align:left;border:1px solid #e5e7eb;font-weight:600}
+  .doc-table td{padding:6px 10px;border:1px solid #e5e7eb}
+  .doc-stamp{margin-top:24px;padding-top:12px;border-top:1px solid #e5e7eb;font-size:11px;color:#9ca3af;font-style:italic}
+
+  /* Tab 4 — Reporting */
+  .stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}
+  .stat-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px}
+  .stat-value{font-size:26px;font-weight:700;margin-bottom:2px}
+  .stat-label{font-size:12px;color:var(--muted)}
+  .stat-delta{font-size:11px;margin-top:4px;font-weight:600}
+  .up{color:#10b981}
+  .down{color:#ef4444}
+  .sheet-table{background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden}
+  .sheet-toolbar{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+  .sheet-toolbar-title{font-size:13px;font-weight:600}
+  .sync-btn{padding:7px 16px;background:var(--blue);color:#fff;border:none;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;transition:opacity .2s}
+  .sync-btn:hover{opacity:.85}
+  table.gsheet{width:100%;border-collapse:collapse;font-size:12px}
+  table.gsheet th{background:#1a2236;padding:8px 12px;text-align:left;color:var(--muted);font-weight:600;border-bottom:1px solid var(--border);font-size:11px;text-transform:uppercase}
+  table.gsheet td{padding:9px 12px;border-bottom:1px solid #0d1829;transition:background .15s}
+  table.gsheet tr:hover td{background:var(--surface2)}
+  .chip{display:inline-block;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:600}
+  .chip-green{background:#0d2a1a;color:#10b981}
+  .chip-blue{background:#1e3a5f;color:#60a5fa}
+  .chip-yellow{background:#3a2a0a;color:#fbbf24}
+  .chip-red{background:#2a0d0d;color:#f87171}
+  .chip-purple{background:#1e1a35;color:#a78bfa}
+  .progress-bar{height:3px;background:var(--border);border-radius:2px;margin-top:8px;overflow:hidden}
+  .progress-fill{height:100%;background:var(--blue);width:0%;transition:width 1.2s ease;border-radius:2px}
+  footer{text-align:center;padding:20px;font-size:11px;color:var(--muted);border-top:1px solid var(--border);margin-top:32px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">&#128268;</div>
+    <div>
+      <div class="logo-text">CopperSync</div>
+      <div class="logo-sub">Copper CRM &rarr; Google Workspace Automation</div>
+    </div>
+  </div>
+  <div class="status-badge"><span class="dot"></span> All Systems Live</div>
+</header>
+
+<div class="tabs">
+  <div class="tab active" onclick="showTab(0)">&#128202; Pipeline Sync</div>
+  <div class="tab" onclick="showTab(1)">&#128196; Apps Script Triggers</div>
+  <div class="tab" onclick="showTab(2)">&#128221; Document Generator</div>
+  <div class="tab" onclick="showTab(3)">&#128200; Reporting Dashboard</div>
+</div>
+
+<!-- TAB 1: Pipeline Sync -->
+<div class="content">
+<div class="panel active" id="panel-0">
+  <div class="pipeline-grid">
+    <div>
+      <div class="deal-card">
+        <div class="deal-header">
+          <div class="deal-name">Hartwell &amp; Associates</div>
+          <span class="stage-pill stage-proposal" id="deal-stage">Proposal Sent</span>
+        </div>
+        <div class="deal-value" id="deal-value">$18,500</div>
+        <div class="deal-meta">
+          <span>&#128100; Sarah Chen</span>
+          <span>&#128197; Closes Dec 15</span>
+          <span>&#128222; sarah@hartwell.com</span>
+        </div>
+        <button class="advance-btn" id="advance-btn" onclick="runCascade()">&#9654; Advance to Won &mdash; Trigger Automation</button>
+      </div>
+
+      <div class="actions-grid" style="margin-top:16px">
+        <div class="action-card">
+          <div class="action-icon">&#128203;</div>
+          <div class="action-label">Google Sheet</div>
+          <div class="action-status idle" id="act-sheet">Waiting...</div>
+        </div>
+        <div class="action-card">
+          <div class="action-icon">&#128196;</div>
+          <div class="action-label">Google Doc</div>
+          <div class="action-status idle" id="act-doc">Waiting...</div>
+        </div>
+        <div class="action-card">
+          <div class="action-icon">&#128197;</div>
+          <div class="action-label">Calendar</div>
+          <div class="action-status idle" id="act-cal">Waiting...</div>
+        </div>
+        <div class="action-card">
+          <div class="action-icon">&#128140;</div>
+          <div class="action-label">Gmail Alert</div>
+          <div class="action-status idle" id="act-mail">Waiting...</div>
+        </div>
+        <div class="action-card">
+          <div class="action-icon">&#128190;</div>
+          <div class="action-label">Drive Folder</div>
+          <div class="action-status idle" id="act-drive">Waiting...</div>
+        </div>
+        <div class="action-card">
+          <div class="action-icon">&#9989;</div>
+          <div class="action-label">Copper Task</div>
+          <div class="action-status idle" id="act-task">Waiting...</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="log-box">
+      <div class="log-title">Automation Log</div>
+      <div id="log-entries">
+        <div class="log-entry"><span class="log-time">09:41:02</span><span class="log-info">CopperSync ready &mdash; watching pipeline for stage changes</span></div>
+        <div class="log-entry"><span class="log-time">09:41:03</span><span class="log-info">Copper webhook registered on /api/stage-change</span></div>
+        <div class="log-entry"><span class="log-time">09:41:03</span><span class="log-ok">Apps Script trigger installed &mdash; onDealWon()</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TAB 2: Apps Script Triggers -->
+<div class="panel" id="panel-1">
+  <div class="code-layout">
+    <div>
+      <div style="margin-bottom:14px;font-size:13px;color:var(--muted)">Installable triggers fire server-side on every stage change &mdash; no polling, no Zapier task limits.</div>
+      <div class="trigger-list">
+        <div class="trigger-item">
+          <div class="trigger-icon">&#9889;</div>
+          <div class="trigger-info">
+            <div class="trigger-name">onDealWon</div>
+            <div class="trigger-desc">Fires when Copper deal moves to Won &mdash; generates proposal doc, logs to Sheet, books kickoff calendar slot</div>
+          </div>
+          <span class="trigger-badge badge-active">Active</span>
+        </div>
+        <div class="trigger-item">
+          <div class="trigger-icon">&#128203;</div>
+          <div class="trigger-info">
+            <div class="trigger-name">syncDealsToSheet</div>
+            <div class="trigger-desc">Time-driven trigger &mdash; runs every 30 min, upserts all open deals into Sheet with latest stage + value</div>
+          </div>
+          <span class="trigger-badge badge-installed">Installed</span>
+        </div>
+        <div class="trigger-item">
+          <div class="trigger-icon">&#128196;</div>
+          <div class="trigger-info">
+            <div class="trigger-name">generateProposalDoc</div>
+            <div class="trigger-desc">Copies Google Doc template, fills merge fields from Copper deal object, moves to client Drive folder</div>
+          </div>
+          <span class="trigger-badge badge-active">Active</span>
+        </div>
+        <div class="trigger-item">
+          <div class="trigger-icon">&#128197;</div>
+          <div class="trigger-info">
+            <div class="trigger-name">bookKickoffCall</div>
+            <div class="trigger-desc">Creates Google Calendar event tagged to contact, sends invite to client email from Copper People record</div>
+          </div>
+          <span class="trigger-badge badge-installed">Installed</span>
+        </div>
+      </div>
+    </div>
+    <div class="code-panel">
+      <div class="code-header">
+        <span>copperSync.gs &mdash; Google Apps Script</span>
+        <span class="code-lang">Apps Script</span>
+      </div>
+      <div class="code-body">
+<span class="cm">// Installable trigger: fires on Copper webhook POST</span>
+<span class="kw">function</span> <span class="fn">onDealWon</span>(e) {
+  <span class="kw">const</span> <span class="prop">deal</span> = JSON.parse(e.postData.contents);
+  <span class="kw">if</span> (deal.pipeline_stage !== <span class="str">"Won"</span>) <span class="kw">return</span>;
+
+  <span class="cm">// 1. Append to tracking Sheet</span>
+  <span class="kw">const</span> <span class="prop">ss</span> = SpreadsheetApp
+    .openById(<span class="str">SHEET_ID</span>);
+  <span class="prop">ss</span>.getSheetByName(<span class="str">"Won Deals"</span>)
+    .appendRow([
+      deal.name,
+      deal.monetary_value,
+      deal.close_date,
+      deal.assignee_email,
+      <span class="kw">new</span> Date()
+    ]);
+
+  <span class="cm">// 2. Generate proposal doc from template</span>
+  <span class="fn">generateProposalDoc</span>(deal);
+
+  <span class="cm">// 3. Book kickoff calendar event</span>
+  <span class="fn">bookKickoffCall</span>(deal);
+}
+
+<span class="kw">function</span> <span class="fn">generateProposalDoc</span>(deal) {
+  <span class="kw">const</span> <span class="prop">tmpl</span> = DriveApp
+    .getFileById(<span class="str">TEMPLATE_DOC_ID</span>);
+  <span class="kw">const</span> <span class="prop">copy</span> = <span class="prop">tmpl</span>.makeCopy(
+    <span class="str">"Proposal &mdash; "</span> + deal.name
+  );
+  <span class="kw">const</span> <span class="prop">doc</span> = DocumentApp
+    .openById(<span class="prop">copy</span>.getId());
+  <span class="kw">const</span> <span class="prop">body</span> = <span class="prop">doc</span>.getBody();
+  <span class="prop">body</span>.replaceText(
+    <span class="str">"{{deal_name}}"</span>, deal.name);
+  <span class="prop">body</span>.replaceText(
+    <span class="str">"{{value}}"</span>,
+    <span class="str">"$"</span> + deal.monetary_value);
+  <span class="prop">body</span>.replaceText(
+    <span class="str">"{{contact}}"</span>, deal.primary_contact);
+  <span class="prop">doc</span>.saveAndClose();
+}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TAB 3: Document Generator -->
+<div class="panel" id="panel-2">
+  <div class="doc-layout">
+    <div class="fields-panel">
+      <div style="font-size:13px;font-weight:600;margin-bottom:14px">Merge Fields</div>
+      <div class="field-group">
+        <div class="field-label">Deal Name</div>
+        <input class="field-input" id="f-deal" value="Hartwell &amp; Associates" />
+      </div>
+      <div class="field-group">
+        <div class="field-label">Contact Name</div>
+        <input class="field-input" id="f-contact" value="Sarah Chen" />
+      </div>
+      <div class="field-group">
+        <div class="field-label">Deal Value</div>
+        <input class="field-input" id="f-value" value="$18,500" />
+      </div>
+      <div class="field-group">
+        <div class="field-label">Pipeline Stage</div>
+        <input class="field-input" id="f-stage" value="Won" />
+      </div>
+      <div class="field-group">
+        <div class="field-label">Close Date</div>
+        <input class="field-input" id="f-date" value="December 15, 2026" />
+      </div>
+      <div class="field-group">
+        <div class="field-label">Owner</div>
+        <input class="field-input" id="f-owner" value="Josh Wei" />
+      </div>
+      <button class="gen-btn" onclick="generateDoc()">&#128196; Generate Google Doc</button>
+      <div style="margin-top:10px;font-size:11px;color:var(--muted);text-align:center">Copies template &rarr; fills fields &rarr; saves to Drive</div>
+    </div>
+    <div id="doc-preview-wrap">
+      <div class="doc-preview" id="doc-preview">
+        <div style="color:#9ca3af;font-size:13px;text-align:center;padding:60px 0">
+          &#128196; Click "Generate Google Doc" to populate the template
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TAB 4: Reporting Dashboard -->
+<div class="panel" id="panel-3">
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-value" style="color:var(--blue)">$284K</div>
+      <div class="stat-label">Pipeline Value</div>
+      <div class="stat-delta up">+12% vs last month</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value" style="color:#10b981">14</div>
+      <div class="stat-label">Open Deals</div>
+      <div class="stat-delta up">+3 this week</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value" style="color:#f59e0b">68%</div>
+      <div class="stat-label">Win Rate</div>
+      <div class="stat-delta up">+4pts vs Q3</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value" style="color:#8b5cf6">22d</div>
+      <div class="stat-label">Avg Deal Cycle</div>
+      <div class="stat-delta down">+2d vs target</div>
+    </div>
+  </div>
+  <div class="sheet-table">
+    <div class="sheet-toolbar">
+      <span class="sheet-toolbar-title">&#128203; Copper Deals &rarr; Google Sheet (Live Sync)</span>
+      <button class="sync-btn" onclick="syncSheet()">&#8635; Sync Now</button>
+    </div>
+    <div class="progress-bar" style="margin:0 16px"><div class="progress-fill" id="prog-fill"></div></div>
+    <table class="gsheet">
+      <thead>
+        <tr>
+          <th>Deal Name</th>
+          <th>Contact</th>
+          <th>Value</th>
+          <th>Stage</th>
+          <th>Owner</th>
+          <th>Last Activity</th>
+          <th>Auto-Actions</th>
+        </tr>
+      </thead>
+      <tbody id="sheet-body">
+        <tr><td>Hartwell &amp; Associates</td><td>Sarah Chen</td><td>$18,500</td><td><span class="chip chip-green">Won</span></td><td>J. Wei</td><td>2 min ago</td><td><span class="chip chip-purple">Doc + Cal</span></td></tr>
+        <tr><td>Meridian Group</td><td>Tom Bassett</td><td>$42,000</td><td><span class="chip chip-yellow">Negotiation</span></td><td>J. Wei</td><td>1 hr ago</td><td><span class="chip chip-blue">Sheet sync</span></td></tr>
+        <tr><td>BluePeak Consulting</td><td>Amanda Ortiz</td><td>$9,200</td><td><span class="chip chip-blue">Proposal Sent</span></td><td>J. Wei</td><td>3 hrs ago</td><td><span class="chip chip-purple">Doc sent</span></td></tr>
+        <tr><td>Northside Realty</td><td>Derek Lam</td><td>$31,750</td><td><span class="chip chip-yellow">Negotiation</span></td><td>J. Wei</td><td>Yesterday</td><td><span class="chip chip-blue">Sheet sync</span></td></tr>
+        <tr><td>Vantage Media</td><td>Priya Nair</td><td>$15,000</td><td><span class="chip chip-green">Won</span></td><td>J. Wei</td><td>2 days ago</td><td><span class="chip chip-purple">Doc + Cal</span></td></tr>
+        <tr><td>Glenbrook Partners</td><td>Chris Vogt</td><td>$88,000</td><td><span class="chip chip-red">Lost</span></td><td>J. Wei</td><td>3 days ago</td><td><span class="chip chip-blue">Logged</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+</div><!-- /content -->
+
+<footer>Built with Google Apps Script &bull; Copper CRM API &bull; Make.com &bull; Google Workspace &mdash; Portfolio Demo &mdash; AI Automation Specialist</footer>
+
+<script>
+function showTab(i) {
+  document.querySelectorAll('.tab').forEach((t,idx)=>t.classList.toggle('active',idx===i));
+  document.querySelectorAll('.panel').forEach((p,idx)=>p.classList.toggle('active',idx===i));
+}
+
+// Tab 1 cascade
+const logs = [
+  [300,  'info', 'Copper webhook received &mdash; deal "Hartwell &amp; Associates" stage changed to Won'],
+  [700,  'ok',   'Apps Script onDealWon() triggered via installable webhook handler'],
+  [1100, 'ok',   'Google Sheet updated &mdash; row appended to "Won Deals" tab (row 47)'],
+  [1500, 'ok',   'Google Doc generated from template &mdash; "Proposal &mdash; Hartwell &amp; Associates.docx"'],
+  [1900, 'ok',   'Doc moved to Drive folder /Clients/Hartwell/2026'],
+  [2300, 'ok',   'Google Calendar event created &mdash; "Kickoff: Hartwell" Dec 16 10:00 AM'],
+  [2700, 'ok',   'Gmail notification sent to sarah@hartwell.com'],
+  [3100, 'ok',   'Copper task created &mdash; "Send onboarding pack" due Dec 16'],
+  [3400, 'info', '6 automated actions completed in 3.1s &mdash; 0 manual steps required'],
+];
+
+const actionMap = {
+  1: {el:'act-sheet', label:'Row appended'},
+  2: {el:'act-doc',   label:'Doc created'},
+  3: {el:'act-drive', label:'Filed to Drive'},
+  4: {el:'act-cal',   label:'Event created'},
+  5: {el:'act-mail',  label:'Email sent'},
+  6: {el:'act-task',  label:'Task created'},
+};
+
+function runCascade() {
+  const btn = document.getElementById('advance-btn');
+  btn.disabled = true;
+  btn.textContent = 'Running automation...';
+  document.getElementById('deal-stage').textContent = 'Won';
+  document.getElementById('deal-stage').className = 'stage-pill stage-closed';
+
+  // reset actions
+  ['act-sheet','act-doc','act-drive','act-cal','act-mail','act-task'].forEach(id=>{
+    const el = document.getElementById(id);
+    el.textContent = 'Running...';
+    el.className = 'action-status running';
+  });
+
+  const logBox = document.getElementById('log-entries');
+
+  logs.forEach(([delay, type, msg], idx) => {
+    setTimeout(()=>{
+      const now = new Date();
+      const ts = now.getHours().toString().padStart(2,'0')+':'+now.getMinutes().toString().padStart(2,'0')+':'+now.getSeconds().toString().padStart(2,'0');
+      const div = document.createElement('div');
+      div.className = 'log-entry';
+      div.innerHTML = '<span class="log-time">'+ts+'</span><span class="log-'+type+'">'+msg+'</span>';
+      logBox.appendChild(div);
+      logBox.scrollTop = logBox.scrollHeight;
+
+      // update action cards
+      if (actionMap[idx]) {
+        const a = actionMap[idx];
+        const el = document.getElementById(a.el);
+        el.textContent = a.label;
+        el.className = 'action-status ok';
+      }
+    }, delay);
+  });
+
+  setTimeout(()=>{
+    btn.textContent = 'Automation complete';
+    btn.style.background = '#10b981';
+  }, 3600);
+}
+
+// Tab 3 — Doc generator
+function generateDoc() {
+  const deal    = document.getElementById('f-deal').value;
+  const contact = document.getElementById('f-contact').value;
+  const value   = document.getElementById('f-value').value;
+  const stage   = document.getElementById('f-stage').value;
+  const date    = document.getElementById('f-date').value;
+  const owner   = document.getElementById('f-owner').value;
+  const today   = new Date().toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'});
+
+  document.getElementById('doc-preview').innerHTML =
+    "<h1>Service Agreement &amp; Proposal</h1>" +
+    "<h2>Prepared For</h2>" +
+    "<p><strong>" + deal + "</strong><br>Contact: <span class='highlight'>" + contact + "</span><br>Date: " + today + "</p>" +
+    "<h2>Engagement Summary</h2>" +
+    "<p>We are pleased to present this proposal for <span class='highlight'>" + deal + "</span>. Based on our discovery call, the following scope has been agreed upon for the <strong>" + stage + "</strong> phase of our engagement.</p>" +
+    "<h2>Investment</h2>" +
+    "<table class='doc-table'><tr><th>Item</th><th>Value</th></tr>" +
+    "<tr><td>Project Value</td><td><strong>" + value + "</strong></td></tr>" +
+    "<tr><td>Close Date</td><td>" + date + "</td></tr>" +
+    "<tr><td>Account Owner</td><td>" + owner + "</td></tr>" +
+    "<tr><td>Pipeline Stage</td><td>" + stage + "</td></tr>" +
+    "</table>" +
+    "<h2>Next Steps</h2>" +
+    "<p>1. Sign and return this agreement by " + date + "<br>2. Kickoff call will be scheduled within 48 hours of signature<br>3. Onboarding materials sent via Drive folder shared link</p>" +
+    "<div class='doc-stamp'>Auto-generated by CopperSync &bull; Template filled via Google Apps Script &bull; Saved to Drive &bull; " + today + "</div>";
+}
+
+// Tab 4 sync animation
+function syncSheet() {
+  const fill = document.getElementById('prog-fill');
+  fill.style.width = '0%';
+  setTimeout(()=>{ fill.style.width = '100%'; }, 50);
+  setTimeout(()=>{ fill.style.width = '0%'; }, 1300);
+}
+</script>
+</body>
+</html>
